@@ -4,7 +4,7 @@
 
 A portable Windows WPF utility that creates equivalent access paths for existing files or directories using native Windows file-link mechanisms, and records operations performed by the application.
 
-Download the Windows x64 single-file executable and its SHA-256 checksum from the [GitHub Release](https://github.com/RovingAimer/file-link-manager/releases/tag/v1.2.0).
+Download the Windows x64 single-file executable and its SHA-256 checksum from the [GitHub Release](https://github.com/RovingAimer/file-link-manager/releases/tag/v1.3.0).
 
 ## Overview
 
@@ -44,7 +44,7 @@ The application has three pages:
 
 The data directory is `data/` beside the executable. Its main files are `link-records.json` and `link-records.json.bak`. They contain device summaries, source and link paths, statuses, timestamps, custom names, and groups. Treat them as sensitive local application data; do not commit or publish them.
 
-Version 1.2.0 reads schema 1 without rewriting it on load. The first normal save (including a save after inspection) writes schema 2. Version 1.0.0 opens schema 2 read-only to avoid losing the new metadata during a save. Before upgrading, manually back up the entire `data/` directory, keeping both the JSON primary and `.bak` files. Close the old version before starting the new one. To reuse existing records, place the new EXE beside the existing `data/` directory. The application does not move the data to another location.
+Version 1.3.0 reads schema 1 without rewriting it on load. The first normal save (including a save after inspection) writes schema 2. Version 1.0.0 opens schema 2 read-only to avoid losing the new metadata during a save. Before upgrading, manually back up the entire `data/` directory, keeping both the JSON primary and `.bak` files. Close the old version before starting the new one. To reuse existing records, place the new EXE beside the existing `data/` directory. The application does not move the data to another location.
 
 ## CLI and Agent Skill
 

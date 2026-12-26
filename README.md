@@ -4,7 +4,7 @@
 
 一个面向 Windows 的便携式 WPF 工具，用 Windows 原生文件系统链接为已有文件或目录创建等价访问路径，并记录由本软件执行的操作。
 
-从 [GitHub Release](https://github.com/RovingAimer/file-link-manager/releases/tag/v1.2.0) 下载 Windows x64 单文件版和 SHA-256 校验文件。
+从 [GitHub Release](https://github.com/RovingAimer/file-link-manager/releases/tag/v1.3.0) 下载 Windows x64 单文件版和 SHA-256 校验文件。
 
 ## 项目简介
 
@@ -44,7 +44,7 @@
 
 数据目录位于可执行文件旁的 `data/` 目录，主要文件为 `link-records.json` 和 `link-records.json.bak`。数据包含设备摘要、链接路径、源路径、状态、时间戳、自定义名称和分组；请将它视为敏感的本机应用数据，不要提交到版本库或公开分享。
 
-1.2.0 可读取 schema 1，仅读取时不自动改写磁盘；首次正常保存（包括检查后保存）会写入 schema 2。1.0.0 读取 schema 2 时会进入只读模式，避免保存时丢掉新增元数据。升级前请自行备份整个 `data/`，同时保留 JSON 主文件及 `.bak`。先关闭旧版，再启动新程序；如需沿用记录，可将新 EXE 放在已有 `data/` 旁边。程序不会替你搬迁数据。
+1.3.0 可读取 schema 1，仅读取时不自动改写磁盘；首次正常保存（包括检查后保存）会写入 schema 2。1.0.0 读取 schema 2 时会进入只读模式，避免保存时丢掉新增元数据。升级前请自行备份整个 `data/`，同时保留 JSON 主文件及 `.bak`。先关闭旧版，再启动新程序；如需沿用记录，可将新 EXE 放在已有 `data/` 旁边。程序不会替你搬迁数据。
 
 ## 命令行与 Agent Skill
 
