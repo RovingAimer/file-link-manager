@@ -4,7 +4,7 @@
 
 一个面向 Windows 的便携式 WPF 工具，用 Windows 原生文件系统链接为已有文件或目录创建等价访问路径，并记录由本软件执行的操作。
 
-从 [GitHub Release](https://github.com/RovingAimer/file-link-manager/releases/tag/v1.1.0) 下载 Windows x64 单文件版和 SHA-256 校验文件。
+从 [GitHub Release](https://github.com/RovingAimer/file-link-manager/releases/tag/v1.2.0) 下载 Windows x64 单文件版和 SHA-256 校验文件。
 
 ## 项目简介
 
@@ -44,7 +44,30 @@
 
 数据目录位于可执行文件旁的 `data/` 目录，主要文件为 `link-records.json` 和 `link-records.json.bak`。数据包含设备摘要、链接路径、源路径、状态、时间戳、自定义名称和分组；请将它视为敏感的本机应用数据，不要提交到版本库或公开分享。
 
-1.1.0 可读取 schema 1，仅读取时不自动改写磁盘；首次正常保存（包括检查后保存）会写入 schema 2。1.0.0 读取 schema 2 时会进入只读模式，避免保存时丢掉新增元数据。升级前请自行备份整个 `data/`，同时保留 JSON 主文件及 `.bak`。先关闭旧版，再启动新程序；如需沿用记录，可将新 EXE 放在已有 `data/` 旁边。程序不会替你搬迁数据。
+1.2.0 可读取 schema 1，仅读取时不自动改写磁盘；首次正常保存（包括检查后保存）会写入 schema 2。1.0.0 读取 schema 2 时会进入只读模式，避免保存时丢掉新增元数据。升级前请自行备份整个 `data/`，同时保留 JSON 主文件及 `.bak`。先关闭旧版，再启动新程序；如需沿用记录，可将新 EXE 放在已有 `data/` 旁边。程序不会替你搬迁数据。
+
+## 命令行与 Agent Skill
+
+双击 EXE 打开图形界面。使用 `--cli` 时，同一个 EXE 直接运行命令并退出。所有模式都保留管理员权限要求，无需额外运行时、服务或端口。
+
+在「关于 → Agent 工具」中选择「安装或更新 Skill」。程序会在 EXE 旁保留通用 `SKILL.md`，并在当前用户的 `~/.agents/skills/file-link-manager/SKILL.md` 写入带本机路径的副本。移动或改名后请重新安装。也可以只导出通用副本，或只卸载用户副本。程序会保留手动编辑过的文件。若安装时需使用其他管理员账户，请留意用户目录归属。
+
+Codex 新会话可以自动选择此 Skill，也可显式指定 `$file-link-manager`。例如「请使用文件链接管理器查询本机登记统计」。其他工具可直接阅读[通用调用说明和 PowerShell 7 示例](src/FileLinkManager.App/Cli/SKILL.md)。
+
+已提权 PowerShell 中可通过管道读取 JSON。按实际文件名设置路径。
+
+```powershell
+$exe = (Resolve-Path '.\FileLinkManager.App.exe').Path
+& $exe --cli stats | ConvertFrom-Json
+& $exe --cli list --search '项目' --limit 10 | ConvertFrom-Json
+& $exe --cli create junction --source 'D:\Projects' --link 'C:\Projects' --dry-run | ConvertFrom-Json
+```
+
+- 普通权限启动需要 Windows UAC 确认。通过 `--result-id` 传入新的 32 位十六进制 GUID，进程退出后读取 `%LOCALAPPDATA%\FileLinkManager\Results\<id>.json`，核对 `requestId` 并清理该文件。结果可能包含敏感路径。
+- `--help` 查看全部参数。命令默认返回一条 UTF-8 JSON，支持 `--json`。退出码 0 为成功，2 为参数无效，3 为操作被拒，4 为忙，5 为错误，6 为部分完成。发生超时、错误或登记失败时先检查磁盘实际状态，避免重复执行。
+- `list` 和 `stats` 返回本机存储的状态。`inspect --id <GUID>` 按指纹检查单条记录，读取结果中的 `data.status`，不写盘。图形界面与 CLI 写操作在同一 Windows 会话互斥。请勿跨会话或跨机器同时写同一目录。
+- 创建前用 `--dry-run` 检查源路径和链接路径。删除只接受本机已登记的受管记录 ID，预览后改用 `--confirm`。确认缺失记录另需 `--confirm-missing`。程序会重新检查链接身份。
+- `register` 可登记已有链接。硬链接还需要指定同一文件的另一个源路径。外部登记记录禁止删除磁盘入口，可用 `unregister --id <GUID> --confirm` 单独移除记录。首次登记外部链接时使用 schema 3，旧版会只读打开。其他记录库沿用 schema 2。
 
 ## 系统要求与权限
 
@@ -124,8 +147,8 @@ docs/architecture/                  产品架构与设计说明
 - 目录联接不支持映射网络卷；文件硬链接必须同卷。
 - 符号链接和原生文件系统行为仍受 Windows 权限、策略、卷类型和文件系统状态影响。
 - 名称和分组只组织本软件的记录，不重命名文件，不建立额外磁盘目录；分组为数据库全局的单层分组。
-- 文件和目录符号链接仍按路径删除：如果其他进程在校验后、删除前替换了入口，仍存在竞态。删除时请避免其他程序同时改动该路径。
-- 已收到文件链接管理器获得焦点时 Snipaste 的 F1 截图快捷键不触发的报告。静态检查未发现本程序显式绑定、拦截或注册 F1，原因尚未定位，1.1.0 未修复此问题。
+- 四种链接均通过已校验的句柄删除入口。操作时仍请避免其他程序并发改动源路径和链接路径。
+- 已收到文件链接管理器获得焦点时 Snipaste 的 F1 截图快捷键不触发的报告。静态检查未发现本程序显式绑定、拦截或注册 F1，原因尚未定位，本版未修复此问题。
 
 ## 贡献方式
 

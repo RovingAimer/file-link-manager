@@ -67,7 +67,8 @@ internal static class LinkRegistration
         IDeviceIdentityProvider deviceIdentityProvider,
         TimeProvider timeProvider,
         LinkRecordMetadata metadata,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool external = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var device = deviceIdentityProvider.GetCurrent();
@@ -104,12 +105,13 @@ internal static class LinkRegistration
         }
         // Stable ordering also preserves the original order of schema-1 records with default zero.
         var siblings = database.Records.Where(item => item.GroupId == metadata.GroupId).OrderBy(item => item.SortOrder).ToArray();
-        record = record with { CustomName = metadata.CustomName, GroupId = metadata.GroupId, SortOrder = siblings.Length };
+        record = record with { IsExternal = external, CustomName = metadata.CustomName, GroupId = metadata.GroupId, SortOrder = siblings.Length };
         var orders = siblings.Select((item, index) => (item.Id, index)).ToDictionary(item => item.Id, item => item.index);
 
         var devices = DeviceIdentityCollection.Merge(database.Devices, device);
         var updatedDatabase = database with
         {
+            SchemaVersion = external ? LinkDatabase.CurrentSchemaVersion : database.SchemaVersion,
             Devices = devices,
             Records = database.Records.Select(item => orders.TryGetValue(item.Id, out var order)
                 ? item with { SortOrder = order } : item).Append(record).ToArray()

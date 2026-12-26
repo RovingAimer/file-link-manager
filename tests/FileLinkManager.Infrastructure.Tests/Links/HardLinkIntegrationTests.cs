@@ -203,7 +203,7 @@ public sealed class HardLinkIntegrationTests
             var service = new WindowsFileLinkService(
                 new WindowsPathService(),
                 setMountPointReparseData: null,
-                beforeJunctionDisposition: null,
+                beforeReparseDisposition: null,
                 beforeHardLinkDisposition: () =>
                 {
                     try

@@ -264,7 +264,7 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
             return database.SchemaVersion == 1
                 ? database with
                 {
-                    SchemaVersion = LinkDatabase.CurrentSchemaVersion,
+                    SchemaVersion = LinkDatabase.DefaultSchemaVersion,
                     Groups = Array.Empty<LinkRecordGroup>(),
                     Records = database.Records.Select(record => record with
                     {
@@ -281,7 +281,7 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
 
     private static void ValidateDatabase(LinkDatabase database, bool requireCurrentWritableSchema)
     {
-        if (database.SchemaVersion < 1 || (requireCurrentWritableSchema && database.SchemaVersion != LinkDatabase.CurrentSchemaVersion))
+        if (database.SchemaVersion < 1 || (requireCurrentWritableSchema && database.SchemaVersion is < LinkDatabase.DefaultSchemaVersion or > LinkDatabase.CurrentSchemaVersion))
         {
             throw new InvalidDataException("The JSON data does not contain a supported schema version.");
         }
@@ -306,7 +306,7 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
         }
 
         var groupIds = new HashSet<Guid>();
-        if (database.SchemaVersion == LinkDatabase.CurrentSchemaVersion)
+        if (database.SchemaVersion is >= LinkDatabase.DefaultSchemaVersion and <= LinkDatabase.CurrentSchemaVersion)
         {
             if (database.Groups is null)
             {
@@ -345,8 +345,12 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
                 throw new InvalidDataException("The JSON data contains invalid record lifecycle metadata.");
             }
 
+            if (record.IsExternal && database.SchemaVersion < LinkDatabase.CurrentSchemaVersion)
+            {
+                throw new InvalidDataException("External records require schema 3.");
+            }
             ValidateLinkRecord(record.LinkRecord);
-            if (database.SchemaVersion == LinkDatabase.CurrentSchemaVersion)
+            if (database.SchemaVersion is >= LinkDatabase.DefaultSchemaVersion and <= LinkDatabase.CurrentSchemaVersion)
             {
                 try
                 {

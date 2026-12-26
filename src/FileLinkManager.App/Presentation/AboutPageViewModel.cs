@@ -1,5 +1,5 @@
 using System.IO;
-using System.Reflection;
+using FileLinkManager.App.Cli;
 using FileLinkManager.App.Presentation.Commands;
 using FileLinkManager.App.Presentation.Dialogs;
 using FileLinkManager.Application.Abstractions;
@@ -9,6 +9,7 @@ namespace FileLinkManager.App.Presentation;
 public sealed class AboutPageViewModel : ObservableObject
 {
     private readonly IFileExplorerService fileExplorerService;
+    private readonly SkillFiles skills = SkillFiles.Current();
     private string? resultMessage;
 
     public AboutPageViewModel(
@@ -31,7 +32,8 @@ public sealed class AboutPageViewModel : ObservableObject
         DeviceKeySummary = device.DeviceKey.Length <= 12
             ? device.DeviceKey
             : device.DeviceKey[..12];
-        VersionText = GetVersionText();
+        VersionText = typeof(AboutPageViewModel).Assembly.GetName().Version!.ToString(3);
+        SkillCommand = new RelayCommand(ApplySkill);
         OpenDataFolderCommand = new RelayCommand(_ => OpenDataFolder());
     }
 
@@ -53,6 +55,24 @@ public sealed class AboutPageViewModel : ObservableObject
         private set => SetField(ref resultMessage, value);
     }
 
+    public RelayCommand SkillCommand { get; }
+
+    public string SkillStatus => skills.Status;
+
+    private void ApplySkill(object? action)
+    {
+        try
+        {
+            var path = skills.Apply((string)action!);
+            ResultMessage = action as string == "uninstall" ? "已移除用户 Skill，保留程序旁的通用副本。" : $"已保存到 {path}";
+        }
+        catch (Exception e)
+        {
+            ResultMessage = $"操作失败：{e.Message}";
+        }
+        OnPropertyChanged(nameof(SkillStatus));
+    }
+
     public RelayCommand OpenDataFolderCommand { get; }
 
     private void OpenDataFolder()
@@ -66,20 +86,6 @@ public sealed class AboutPageViewModel : ObservableObject
         {
             ResultMessage = $"打开数据目录失败：{exception.Message}";
         }
-    }
-
-    private static string GetVersionText()
-    {
-        var assembly = Assembly.GetEntryAssembly();
-        var informationalVersion = assembly?
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
-            .InformationalVersion;
-        if (!string.IsNullOrWhiteSpace(informationalVersion))
-        {
-            return informationalVersion;
-        }
-
-        return assembly?.GetName().Version?.ToString(3) ?? "未标记版本";
     }
 
 }

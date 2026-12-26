@@ -57,125 +57,37 @@ public sealed partial class WindowsFileLinkService
             normalizedLinkPath));
     }
 
-    private Task DeleteFileSymbolicLinkAsync(LinkRecord record)
+    private Task DeleteSymbolicLinkAsync(LinkRecord record, bool directory)
     {
-        var linkPath = record.Request.LinkPath;
-        var validation = ValidateSymbolicLinkForDeletion(record, expectDirectory: false, "DeleteFileW");
-        if (validation.Status == LinkStatus.Missing)
+        var path = record.Request.LinkPath;
+        var expected = record.CreationFingerprint;
+        var operation = directory ? "RemoveDirectoryW" : "DeleteFileW";
+        using var handle = TryOpenReparseHandleForDelete(path);
+        if (handle is null) return Task.CompletedTask;
+
+        var attributes = reparsePointReader.GetHandleAttributes(handle, path);
+        if ((attributes & FileAttributes.ReparsePoint) == 0 ||
+            ((attributes & FileAttributes.Directory) != 0) != directory)
         {
-            return Task.CompletedTask;
+            throw new FileLinkException(operation, path, "Conflict: the entry is not the expected symbolic link type.");
         }
 
-        if (!NativeMethods.DeleteFile(linkPath))
+        var current = reparsePointReader.Read(handle, path);
+        if (expected.ReparseTag != NativeConstants.IoReparseTagSymbolicLink ||
+            current.FileLinkType != record.Request.Type || current.Tag != expected.ReparseTag ||
+            string.IsNullOrWhiteSpace(expected.NormalizedTargetPath) ||
+            !string.Equals(current.TargetPath, expected.NormalizedTargetPath, StringComparison.OrdinalIgnoreCase))
         {
-            throw WindowsFileIdentityReader.CreateWin32Exception("DeleteFileW", linkPath);
+            throw new FileLinkException(operation, path, "Conflict: the symbolic link tag, type or target changed.");
         }
 
+        beforeReparseDisposition?.Invoke();
+        var disposition = new FileDispositionInfo { DeleteFile = 1 };
+        if (!NativeMethods.SetFileInformationByHandle(handle, NativeConstants.FileDispositionInfo,
+            ref disposition, (uint)System.Runtime.InteropServices.Marshal.SizeOf<FileDispositionInfo>()))
+        {
+            throw WindowsFileIdentityReader.CreateWin32Exception("SetFileInformationByHandle", path);
+        }
         return Task.CompletedTask;
-    }
-
-    private Task DeleteDirectorySymbolicLinkAsync(LinkRecord record)
-    {
-        var linkPath = record.Request.LinkPath;
-        var validation = ValidateSymbolicLinkForDeletion(record, expectDirectory: true, "RemoveDirectoryW");
-        if (validation.Status == LinkStatus.Missing)
-        {
-            return Task.CompletedTask;
-        }
-
-        if (!NativeMethods.RemoveDirectory(linkPath))
-        {
-            throw WindowsFileIdentityReader.CreateWin32Exception("RemoveDirectoryW", linkPath);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    private LinkInspection ValidateSymbolicLinkForDeletion(
-        LinkRecord record,
-        bool expectDirectory,
-        string operation)
-    {
-        var linkPath = record.Request.LinkPath;
-        var expectedFingerprint = record.CreationFingerprint;
-        var expectedType = expectDirectory
-            ? FileLinkType.DirectorySymbolicLink
-            : FileLinkType.FileSymbolicLink;
-        var fingerprintDescription = expectDirectory ? "directory symbolic-link" : "file symbolic-link";
-        var linkDescription = expectDirectory ? "directory symbolic link" : "file symbolic link";
-        if (expectedFingerprint.ReparseTag != NativeConstants.IoReparseTagSymbolicLink ||
-            string.IsNullOrEmpty(expectedFingerprint.NormalizedTargetPath))
-        {
-            throw new FileLinkException(
-                operation,
-                linkPath,
-                $"Conflict: the persisted {fingerprintDescription} fingerprint has an invalid tag or target.");
-        }
-
-        var attributes = GetPathAttributes(linkPath);
-        if (!attributes.HasValue)
-        {
-            return new LinkInspection(linkPath, expectedType, LinkStatus.Missing, null, null);
-        }
-
-        if (expectDirectory && (attributes.Value & FileAttributes.Directory) == 0)
-        {
-            throw new FileLinkException(
-                operation,
-                linkPath,
-                "Conflict: the link path has the wrong type; expected a directory symbolic link, but found a file.");
-        }
-
-        if (!expectDirectory && (attributes.Value & FileAttributes.Directory) != 0)
-        {
-            throw new FileLinkException(
-                operation,
-                linkPath,
-                "Conflict: the link path has the wrong type; expected a file symbolic link, but found a directory.");
-        }
-
-        if ((attributes.Value & FileAttributes.ReparsePoint) == 0)
-        {
-            var entryType = expectDirectory ? "ordinary directory" : "ordinary file";
-            throw new FileLinkException(
-                operation,
-                linkPath,
-                $"Conflict: the link path is an {entryType}, not a {linkDescription}.");
-        }
-
-        ReparsePointInfo current;
-        try
-        {
-            current = reparsePointReader.Read(linkPath);
-        }
-        catch (FileLinkException exception)
-        {
-            throw new FileLinkException(
-                operation,
-                linkPath,
-                $"Conflict: the link entry could not be verified as the persisted {linkDescription}. {exception.Message}");
-        }
-
-        if (current.FileLinkType != expectedType ||
-            current.Tag != expectedFingerprint.ReparseTag)
-        {
-            throw new FileLinkException(
-                operation,
-                linkPath,
-                $"Conflict: the reparse tag or link type does not match the persisted {fingerprintDescription} fingerprint.");
-        }
-
-        if (!string.Equals(
-                current.TargetPath,
-                expectedFingerprint.NormalizedTargetPath,
-                StringComparison.OrdinalIgnoreCase))
-        {
-            throw new FileLinkException(
-                operation,
-                linkPath,
-                "Conflict: the symbolic-link target does not match the persisted fingerprint.");
-        }
-
-        return CreateReparseLinkInspection(linkPath, current, LinkStatus.Valid, null);
     }
 }

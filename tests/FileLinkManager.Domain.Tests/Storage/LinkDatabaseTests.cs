@@ -6,11 +6,11 @@ namespace FileLinkManager.Domain.Tests.Storage;
 public sealed class LinkDatabaseTests
 {
     [Fact]
-    public void Empty_CreatesCurrentSchemaDatabaseWithoutDevicesOrRecords()
+    public void Empty_CreatesDefaultSchemaDatabaseWithoutDevicesOrRecords()
     {
         var database = LinkDatabase.Empty();
 
-        Assert.Equal(LinkDatabase.CurrentSchemaVersion, database.SchemaVersion);
+        Assert.Equal(LinkDatabase.DefaultSchemaVersion, database.SchemaVersion);
         Assert.Empty(database.Devices);
         Assert.Empty(database.Records);
     }

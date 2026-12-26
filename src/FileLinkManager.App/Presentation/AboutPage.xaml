@@ -65,6 +65,27 @@
                 </StackPanel>
             </Border>
 
+            <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource CardBorderBrush}"
+                    BorderThickness="1" Padding="18" Margin="0,16,0,0">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock Text="Agent 工具" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SkillStatus}" HorizontalAlignment="Right"
+                                   Foreground="{StaticResource SecondaryTextBrush}" />
+                    </DockPanel>
+                    <TextBlock Margin="0,10,0,4" TextWrapping="Wrap"
+                               Text="导出通用 SKILL.md 到程序目录，或同时安装到当前用户的 .agents/skills。移动程序后请重新安装。" />
+                    <WrapPanel>
+                        <Button Content="安装或更新 Skill" Command="{Binding SkillCommand}" CommandParameter="install"
+                                Padding="14,7" Margin="0,10,10,0" />
+                        <Button Content="仅导出通用副本" Command="{Binding SkillCommand}" CommandParameter="export"
+                                Padding="14,7" Margin="0,10,10,0" />
+                        <Button Content="卸载用户 Skill" Command="{Binding SkillCommand}" CommandParameter="uninstall"
+                                Padding="14,7" Margin="0,10,0,0" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
             <TextBlock Text="{Binding ResultMessage}"
                        Foreground="{StaticResource SecondaryTextBrush}"
                        TextWrapping="Wrap"

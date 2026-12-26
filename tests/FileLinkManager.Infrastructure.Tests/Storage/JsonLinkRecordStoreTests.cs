@@ -665,7 +665,7 @@ public sealed class JsonLinkRecordStoreTests
             Assert.False(store.LastLoadDiagnostics.IsReadOnly);
             await store.SaveAsync(CreateDatabase("root"), CancellationToken.None);
 
-            Assert.Equal(LinkDatabase.CurrentSchemaVersion, empty.SchemaVersion);
+            Assert.Equal(LinkDatabase.DefaultSchemaVersion, empty.SchemaVersion);
             Assert.Empty(empty.Records);
             Assert.True(File.Exists(Path.Combine(root, "link-records.json")));
             Assert.False(File.Exists(Path.Combine(parent, "link-records.json")));

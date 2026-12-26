@@ -1,12 +1,16 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <StartupObject>FileLinkManager.App.Cli.Program</StartupObject>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>文件链接管理器</Product>
+    <AssemblyTitle>File Link Manager</AssemblyTitle>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
-    <InformationalVersion>1.1.0</InformationalVersion>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
+    <InformationalVersion>1.2.0</InformationalVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -21,6 +25,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Cli\SKILL.md" LogicalName="FileLinkManager.SKILL.md" />
     <ProjectReference Include="..\FileLinkManager.Application\FileLinkManager.Application.csproj" />
     <ProjectReference Include="..\FileLinkManager.Infrastructure\FileLinkManager.Infrastructure.csproj" />
   </ItemGroup>

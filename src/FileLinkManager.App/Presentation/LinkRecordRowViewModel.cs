@@ -32,7 +32,7 @@ public sealed class LinkRecordRowViewModel
 
     public string DeleteActionDisplayName => IsDeleted
         ? "删除记录"
-        : "删除链接";
+        : Record.IsExternal ? "外部登记" : "删除链接";
 
     public string StatusReasonDisplay => string.IsNullOrWhiteSpace(Record.StatusReason)
         ? "—"
@@ -46,7 +46,7 @@ public sealed class LinkRecordRowViewModel
 
     public bool IsDeleted => Record.DeletedUtc is not null || Record.Status == LinkStatus.Deleted;
 
-    public bool CanOperate => !IsOfflineSnapshot && !IsDeleted;
+    public bool CanOperate => !IsOfflineSnapshot && !IsDeleted && !Record.IsExternal;
 
     internal static string GetTypeDisplayName(FileLinkType type) => type switch
     {

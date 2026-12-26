@@ -12,14 +12,14 @@ public sealed partial class WindowsFileLinkService : IFileLinkService
     private readonly ReparsePointReader reparsePointReader = new();
     private readonly WindowsPathService pathService;
     private readonly Action<string, byte[]>? setMountPointReparseData;
-    private readonly Action? beforeJunctionDisposition;
+    private readonly Action? beforeReparseDisposition;
     private readonly Action? beforeHardLinkDisposition;
 
     public WindowsFileLinkService()
         : this(
             new WindowsPathService(),
             setMountPointReparseData: null,
-            beforeJunctionDisposition: null,
+            beforeReparseDisposition: null,
             beforeHardLinkDisposition: null)
     {
     }
@@ -28,7 +28,7 @@ public sealed partial class WindowsFileLinkService : IFileLinkService
         : this(
             pathService,
             setMountPointReparseData: null,
-            beforeJunctionDisposition: null,
+            beforeReparseDisposition: null,
             beforeHardLinkDisposition: null)
     {
     }
@@ -37,7 +37,7 @@ public sealed partial class WindowsFileLinkService : IFileLinkService
         : this(
             pathService,
             setMountPointReparseData,
-            beforeJunctionDisposition: null,
+            beforeReparseDisposition: null,
             beforeHardLinkDisposition: null)
     {
     }
@@ -45,12 +45,12 @@ public sealed partial class WindowsFileLinkService : IFileLinkService
     internal WindowsFileLinkService(
         WindowsPathService pathService,
         Action<string, byte[]>? setMountPointReparseData,
-        Action? beforeJunctionDisposition,
+        Action? beforeReparseDisposition,
         Action? beforeHardLinkDisposition = null)
     {
         this.pathService = pathService ?? throw new ArgumentNullException(nameof(pathService));
         this.setMountPointReparseData = setMountPointReparseData;
-        this.beforeJunctionDisposition = beforeJunctionDisposition;
+        this.beforeReparseDisposition = beforeReparseDisposition;
         this.beforeHardLinkDisposition = beforeHardLinkDisposition;
     }
 
@@ -174,12 +174,12 @@ public sealed partial class WindowsFileLinkService : IFileLinkService
         var request = record.Request;
         if (request.Type == FileLinkType.FileSymbolicLink)
         {
-            return DeleteFileSymbolicLinkAsync(record);
+            return DeleteSymbolicLinkAsync(record, false);
         }
 
         if (request.Type == FileLinkType.DirectorySymbolicLink)
         {
-            return DeleteDirectorySymbolicLinkAsync(record);
+            return DeleteSymbolicLinkAsync(record, true);
         }
 
         if (request.Type == FileLinkType.DirectoryJunction)

@@ -13,6 +13,9 @@ public sealed record PersistedLinkRecord(
     LinkStatus Status,
     string? StatusReason)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsExternal { get; init; }
+
     public string? CustomName { get; init; }
     public Guid? GroupId { get; init; }
     public int SortOrder { get; init; }

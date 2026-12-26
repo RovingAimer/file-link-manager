@@ -4,7 +4,7 @@
 
 A portable Windows WPF utility that creates equivalent access paths for existing files or directories using native Windows file-link mechanisms, and records operations performed by the application.
 
-Download the Windows x64 single-file executable and its SHA-256 checksum from the [GitHub Release](https://github.com/RovingAimer/file-link-manager/releases/tag/v1.1.0).
+Download the Windows x64 single-file executable and its SHA-256 checksum from the [GitHub Release](https://github.com/RovingAimer/file-link-manager/releases/tag/v1.2.0).
 
 ## Overview
 
@@ -44,7 +44,30 @@ The application has three pages:
 
 The data directory is `data/` beside the executable. Its main files are `link-records.json` and `link-records.json.bak`. They contain device summaries, source and link paths, statuses, timestamps, custom names, and groups. Treat them as sensitive local application data; do not commit or publish them.
 
-Version 1.1.0 reads schema 1 without rewriting it on load. The first normal save (including a save after inspection) writes schema 2. Version 1.0.0 opens schema 2 read-only to avoid losing the new metadata during a save. Before upgrading, manually back up the entire `data/` directory, keeping both the JSON primary and `.bak` files. Close the old version before starting the new one. To reuse existing records, place the new EXE beside the existing `data/` directory. The application does not move the data to another location.
+Version 1.2.0 reads schema 1 without rewriting it on load. The first normal save (including a save after inspection) writes schema 2. Version 1.0.0 opens schema 2 read-only to avoid losing the new metadata during a save. Before upgrading, manually back up the entire `data/` directory, keeping both the JSON primary and `.bak` files. Close the old version before starting the new one. To reuse existing records, place the new EXE beside the existing `data/` directory. The application does not move the data to another location.
+
+## CLI and Agent Skill
+
+Double-click the EXE to open the UI. With `--cli`, the same executable runs one command and exits. All modes retain Windows administrator elevation. No separate runtime, service or network port is needed.
+
+On the About page, install or update the Skill under Agent tools. Installation writes a portable `SKILL.md` beside the EXE and a copy with the local executable path in `~/.agents/skills/file-link-manager/SKILL.md`. Reinstall after moving or renaming the EXE. Export writes just the portable copy. Uninstall removes just the managed user copy. Edited files are preserved. If UAC uses a different account, check which profile receives the files.
+
+In a new Codex thread, ask for File Link Manager statistics or select `$file-link-manager` explicitly. See the [portable instructions and PowerShell 7 example](src/FileLinkManager.App/Cli/SKILL.md) for other tools.
+
+From an elevated PowerShell session, adjust the executable name and pipe stdout to a JSON reader.
+
+```powershell
+$exe = (Resolve-Path '.\FileLinkManager.App.exe').Path
+& $exe --cli stats | ConvertFrom-Json
+& $exe --cli list --search 'Projects' --limit 10 | ConvertFrom-Json
+& $exe --cli create junction --source 'D:\Projects' --link 'C:\Projects' --dry-run | ConvertFrom-Json
+```
+
+- When starting through UAC, pass a fresh GUID of 32 hex digits with `--result-id`. After exit, read `%LOCALAPPDATA%\FileLinkManager\Results\<id>.json`, verify `requestId` and remove the file. Results can include sensitive paths.
+- Use `--help` to list arguments. Output is one UTF-8 JSON object by default. Exit codes are 0 for success, 2 for invalid arguments, 3 for rejection, 4 for busy, 5 for error and 6 for partial completion. Check the disk before retrying after a timeout or failure.
+- `list` and `stats` report saved state for this device. `inspect --id <GUID>` checks one current fingerprint without saving. Check `data.status`. Close the GUI before CLI writes. The writer mutex is local to one Windows session. Avoid concurrent use of the same database across sessions or machines.
+- Preview with `--dry-run`. Deletion requires a local managed record ID and `--confirm`, validates identity again, and requires additional `--confirm-missing` for missing entries.
+- Use `register` to import an existing link. For hard links specify another source path with the same file identity. External records can only be forgotten with `unregister --id <GUID> --confirm`. Disk deletion is blocked. First import upgrades the store to schema 3, which older versions open read-only. Other databases keep schema 2.
 
 ## Requirements and permissions
 
@@ -124,7 +147,7 @@ This project is licensed under the [MIT License](LICENSE).
 - Junctions do not support mapped network volumes; file hard links must remain on one volume.
 - Symbolic-link and other native filesystem behavior remains subject to Windows permissions, policy, volume type, and filesystem state.
 - Names and groups organize application records only. They do not rename files or create additional disk directories; groups are single-level and global within the portable database.
-- File and directory symbolic links are still deleted by path. A race remains if another process replaces the link entry between validation and deletion. Avoid concurrent changes to that path during deletion.
+- All four link types use a verified handle to delete the link entry. Avoid concurrent changes to the source and link paths during operations.
 - Snipaste's F1 screenshot shortcut has been reported to stop working while File Link Manager has focus. Static inspection found no explicit F1 binding, interception, or registration in this app. The cause is unknown, and this release does not fix the issue.
 
 ## Contributing

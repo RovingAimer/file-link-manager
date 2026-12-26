@@ -43,7 +43,17 @@ public sealed class DeleteLinksUseCase
             return new DeleteLinkRejected("The link record was not found for the current device or is already deleted.");
         }
 
+        if (recordStore is ILinkRecordStoreDiagnostics { LastLoadDiagnostics.IsReadOnly: true } ||
+            database.SchemaVersion > LinkDatabase.CurrentSchemaVersion)
+        {
+            return new DeleteLinkRejected("Record storage is read-only.");
+        }
+
         var record = database.Records[recordIndex];
+        if (record.IsExternal)
+        {
+            return new DeleteLinkRejected("External links cannot be deleted by this application.");
+        }
         var timestamp = timeProvider.GetUtcNow().ToUniversalTime();
         cancellationToken.ThrowIfCancellationRequested();
         var linkInspection = await fileLinkService.InspectAsync(record.LinkRecord.Request.LinkPath, cancellationToken);

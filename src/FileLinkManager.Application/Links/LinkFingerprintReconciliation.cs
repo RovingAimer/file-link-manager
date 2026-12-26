@@ -2,9 +2,9 @@ using FileLinkManager.Domain.Links;
 
 namespace FileLinkManager.Application.Links;
 
-internal static class LinkFingerprintReconciliation
+public static class LinkFingerprintReconciliation
 {
-    internal static (LinkStatus Status, string? Reason) Reconcile(LinkRecord record, LinkInspection inspection)
+    public static (LinkStatus Status, string? Reason) Reconcile(LinkRecord record, LinkInspection inspection)
     {
         if (inspection.Status != LinkStatus.Valid)
         {

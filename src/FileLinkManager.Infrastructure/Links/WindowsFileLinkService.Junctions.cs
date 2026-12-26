@@ -97,7 +97,7 @@ public sealed partial class WindowsFileLinkService
                 "Conflict: the persisted directory-junction fingerprint has an invalid tag or target.");
         }
 
-        using var handle = TryOpenDirectoryHandleForDelete(linkPath);
+        using var handle = TryOpenReparseHandleForDelete(linkPath);
         if (handle is null)
         {
             return Task.CompletedTask;
@@ -165,7 +165,7 @@ public sealed partial class WindowsFileLinkService
                 "Conflict: the directory-junction target does not match the persisted fingerprint.");
         }
 
-        beforeJunctionDisposition?.Invoke();
+        beforeReparseDisposition?.Invoke();
 
         var disposition = new FileDispositionInfo { DeleteFile = 1 };
         if (!NativeMethods.SetFileInformationByHandle(
@@ -254,7 +254,7 @@ public sealed partial class WindowsFileLinkService
         return handle;
     }
 
-    private static SafeFileHandle? TryOpenDirectoryHandleForDelete(string path)
+    private static SafeFileHandle? TryOpenReparseHandleForDelete(string path)
     {
         var handle = NativeMethods.CreateFile(
             path,

@@ -20,7 +20,8 @@ public sealed class AboutPageViewModelTests
             @"C:\PortableApp\data",
             explorer);
 
-        Assert.False(string.IsNullOrWhiteSpace(viewModel.VersionText));
+        Assert.Equal(typeof(App).Assembly.GetName().Version!.ToString(3), viewModel.VersionText);
+        Assert.True(viewModel.SkillCommand.CanExecute("install"));
         Assert.Equal(Device.DisplayName, viewModel.DeviceDisplayName);
         Assert.Equal(Device.DeviceKey[..12], viewModel.DeviceKeySummary);
         Assert.DoesNotContain(Device.DeviceKey, viewModel.DeviceKeySummary, StringComparison.Ordinal);
