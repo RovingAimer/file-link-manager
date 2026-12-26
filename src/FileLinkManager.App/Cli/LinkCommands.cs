@@ -58,14 +58,7 @@ internal sealed class LinkCommands(string root)
                     readOnly = diagnostics.IsReadOnly, diagnostics.RecoveredFromBackup, diagnostics.Message
                 });
             case "create":
-                var request = new LinkRequest(cmd.Absolute("--source"), cmd.Absolute("--link"), cmd.Subject switch
-                {
-                    "hardlink" => FileLinkType.FileHardLink,
-                    "junction" => FileLinkType.DirectoryJunction,
-                    "file-symlink" => FileLinkType.FileSymbolicLink,
-                    "dir-symlink" => FileLinkType.DirectorySymbolicLink,
-                    _ => throw new ArgumentException("Unknown link type.")
-                });
+                var request = new LinkRequest(cmd.Absolute("--source"), cmd.Absolute("--link"), CliCommand.LinkType(cmd.Subject));
                 var metadata = new LinkRecordMetadata(cmd["--name"], groupId).Normalize();
                 if (cmd.Preview)
                 {

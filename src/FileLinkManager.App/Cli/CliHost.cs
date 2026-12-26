@@ -57,7 +57,7 @@ internal static class CliHost
             var json = JsonSerializer.SerializeToUtf8Bytes(new
             {
                 version = typeof(CliHost).Assembly.GetName().Version!.ToString(3),
-                operation, requestId, success = reply.Exit == 0, reply.Code, reply.Message, reply.Data
+                operation, requestId, exitCode = reply.Exit, success = reply.Exit == 0, reply.Code, reply.Message, reply.Data
             }, Options);
             if (file is not null)
             {
@@ -83,11 +83,13 @@ internal static class CliHost
             return Reply.Ok(new { path = files.Apply(cmd.Subject!) });
         }
 
+        var root = Path.Combine(Path.GetDirectoryName(exe)!, "data");
+        if (cmd.Name == "batch") return BatchRunner.Run(cmd, root, mutex);
+
         // Windows mutex ownership belongs to the calling thread. Keep it through the async commit.
         using var guard = cmd.Writes ? new WindowsApplicationInstanceGuard(mutex) : null;
         if (guard is not null && !guard.TryAcquire())
             return new(4, "busy", Message: "Close the GUI or wait for the other writer to finish.");
-        var root = Path.Combine(Path.GetDirectoryName(exe)!, "data");
         return Task.Run(() => new LinkCommands(root).ExecuteAsync(cmd)).GetAwaiter().GetResult();
     }
 }

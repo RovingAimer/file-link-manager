@@ -71,6 +71,13 @@ internal static class NativeMethods
         ref FileDispositionInfo fileInformation,
         uint bufferSize);
 
+    [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetDispositionEx(SafeFileHandle file, int infoClass, ref uint flags, uint size);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", CharSet = CharSet.Unicode, SetLastError = true)]
+    internal static extern uint GetFinalPathName(SafeFileHandle file, StringBuilder path, uint size, uint flags);
+
     [DllImport("kernel32.dll", EntryPoint = "DeleteFileW", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool DeleteFile(string fileName);

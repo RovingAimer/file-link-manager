@@ -178,7 +178,7 @@ public sealed class CliTests : IDisposable
     {
         Run(2, "--cli", "unknown");
         var version = Run(0, "--version").GetProperty("version").GetString();
-        Assert.Equal("1.2.0", version);
+        Assert.Equal("1.3.0", version);
         Assert.True(Run(0, "--cli", "help").GetProperty("data").GetProperty("commands").GetArrayLength() >= 5);
     }
 

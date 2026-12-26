@@ -82,12 +82,7 @@ public sealed partial class WindowsFileLinkService
         }
 
         beforeReparseDisposition?.Invoke();
-        var disposition = new FileDispositionInfo { DeleteFile = 1 };
-        if (!NativeMethods.SetFileInformationByHandle(handle, NativeConstants.FileDispositionInfo,
-            ref disposition, (uint)System.Runtime.InteropServices.Marshal.SizeOf<FileDispositionInfo>()))
-        {
-            throw WindowsFileIdentityReader.CreateWin32Exception("SetFileInformationByHandle", path);
-        }
+        DeleteVerifiedReparseEntry(handle, path, attributes);
         return Task.CompletedTask;
     }
 }

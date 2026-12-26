@@ -721,6 +721,32 @@ public sealed class JsonLinkRecordStoreTests
         }
     }
 
+    [Fact]
+    public async Task InterruptedBatchBlocksOrdinaryWritesThenRecoversDurableRowsExactlyOnce()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            var store = new JsonLinkRecordStore(root);
+            var database = CreateDatabase("checkpoint");
+            using (var interrupted = new JsonLinkRecordStore.Batch(store, LinkDatabase.Empty()))
+            {
+                await interrupted.SaveAsync(database, default);
+            }
+            var reopened = new JsonLinkRecordStore(root);
+            Assert.Empty((await reopened.LoadAsync(default)).Records);
+            Assert.True(reopened.LastLoadDiagnostics.IsReadOnly);
+            await Assert.ThrowsAsync<LinkRecordStoreException>(() => reopened.SaveAsync(database, default));
+            Assert.True(await reopened.RecoverBatchAsync());
+            Assert.False(await reopened.RecoverBatchAsync());
+            var restored = await reopened.LoadAsync(default);
+            Assert.Equal(database.Records.Single(), Assert.Single(restored.Records));
+            Assert.False(reopened.LastLoadDiagnostics.IsReadOnly);
+            Assert.False(File.Exists(Path.Combine(root, "link-records.batch.pending")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     private static LinkDatabase CreateDatabase(string statusReason)
     {
         var request = new LinkRequest(@"C:\\canonical\\source.txt", @"C:\\canonical\\link.txt", FileLinkType.FileHardLink);

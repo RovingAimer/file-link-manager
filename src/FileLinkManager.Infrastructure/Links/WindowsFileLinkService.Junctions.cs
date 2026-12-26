@@ -167,17 +167,29 @@ public sealed partial class WindowsFileLinkService
 
         beforeReparseDisposition?.Invoke();
 
-        var disposition = new FileDispositionInfo { DeleteFile = 1 };
-        if (!NativeMethods.SetFileInformationByHandle(
-                handle,
-                NativeConstants.FileDispositionInfo,
-                ref disposition,
-                (uint)Marshal.SizeOf<FileDispositionInfo>()))
-        {
-            throw WindowsFileIdentityReader.CreateWin32Exception("SetFileInformationByHandle", linkPath);
-        }
-
+        DeleteVerifiedReparseEntry(handle, linkPath, attributes);
         return Task.CompletedTask;
+    }
+
+    private static void DeleteVerifiedReparseEntry(SafeFileHandle handle, string path, FileAttributes attributes)
+    {
+        var disposition = new FileDispositionInfo { DeleteFile = 1 };
+        if (NativeMethods.SetFileInformationByHandle(handle, NativeConstants.FileDispositionInfo,
+                ref disposition, (uint)Marshal.SizeOf<FileDispositionInfo>())) return;
+        int error = Marshal.GetLastWin32Error();
+        if (error == 5 && attributes.HasFlag(FileAttributes.ReadOnly))
+        {
+            // On this already-verified OPEN_REPARSE_POINT handle only. Never clear attributes by path.
+            const int fileDispositionInfoEx = 21;
+            const uint delete = 0x01, ignoreReadOnly = 0x10;
+            uint flags = delete | ignoreReadOnly;
+            if (NativeMethods.SetDispositionEx(handle, fileDispositionInfoEx, ref flags, sizeof(uint))) return;
+            int exError = Marshal.GetLastWin32Error();
+            throw new FileLinkException("SetFileInformationByHandle", path,
+                $"Win32 error 5 on read-only link entry. FileDispositionInfoEx failed with {exError}. Target attributes and ACLs were not changed.");
+        }
+        throw new FileLinkException("SetFileInformationByHandle", path,
+            $"Win32 error {error}: {new System.ComponentModel.Win32Exception(error).Message}");
     }
 
     private static void SetMountPointReparseData(SafeFileHandle handle, string linkPath, byte[] buffer)

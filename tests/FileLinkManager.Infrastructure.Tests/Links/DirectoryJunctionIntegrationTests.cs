@@ -10,6 +10,37 @@ public sealed class DirectoryJunctionIntegrationTests
     private const uint MountPointTag = 0xA0000003;
 
     [Fact]
+    public async Task Delete_ReadOnlyJunctionDoesNotChangeSourceAttributesOrContent()
+    {
+        var root = CreateTemporaryDirectory();
+        var source = Path.Combine(root, "original");
+        var link = Path.Combine(root, "junction");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "keep"), "ok");
+        try
+        {
+            var record = await CreateRecordAsync(source, link);
+            var attributes = File.GetAttributes(source);
+            File.SetAttributes(link, File.GetAttributes(link) | FileAttributes.ReadOnly);
+            Assert.True(File.GetAttributes(link).HasFlag(FileAttributes.ReadOnly));
+            Assert.Equal(attributes, File.GetAttributes(source));
+            await new WindowsFileLinkService().DeleteAsync(record, default);
+            Assert.False(PathEntryExists(link));
+            Assert.Equal(attributes, File.GetAttributes(source));
+            Assert.Equal("ok", File.ReadAllText(Path.Combine(source, "keep")));
+        }
+        finally
+        {
+            if (PathEntryExists(link))
+            {
+                File.SetAttributes(link, FileAttributes.Normal);
+                Directory.Delete(link);
+            }
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public async Task CreateAndInspectAsync_CreatesVerifiedJunctionAndSynchronizesChildFiles()
     {
         var directory = CreateTemporaryDirectory();

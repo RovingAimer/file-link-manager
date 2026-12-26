@@ -1,4 +1,5 @@
 using System.IO;
+using FileLinkManager.Domain.Links;
 
 namespace FileLinkManager.App.Cli;
 
@@ -9,6 +10,7 @@ internal sealed class CliCommand
         "--cli list [--search text] [--group name] [--limit 1..500] [--offset n]",
         "--cli stats | groups | version | help",
         "--cli inspect --id GUID",
+        "--cli batch --file absolute-utf8-json [--dry-run]",
         "--cli create junction|hardlink|file-symlink|dir-symlink --source absolute --link absolute [--name text] [--group name] [--dry-run]",
         "--cli register --link absolute [--source absolute] [--name text] [--group name] [--dry-run]",
         "--cli delete --id GUID (--dry-run | --confirm) [--confirm-missing]",
@@ -35,13 +37,34 @@ internal sealed class CliCommand
             ? n : throw new ArgumentException($"Invalid {key}.");
     }
 
-    public string Absolute(string key)
+    public static FileLinkType LinkType(string? value) => value switch
     {
-        var input = Required(key);
-        if (input != input.Trim() || !Path.IsPathFullyQualified(input) ||
+        "hardlink" => FileLinkType.FileHardLink,
+        "junction" => FileLinkType.DirectoryJunction,
+        "file-symlink" => FileLinkType.FileSymbolicLink,
+        "dir-symlink" => FileLinkType.DirectorySymbolicLink,
+        _ => throw new ArgumentException("Unknown link type.")
+    };
+
+    public string Absolute(string key) => AbsolutePath(Required(key), key);
+
+    public static string AbsolutePath(string? input, string key)
+    {
+        input = input?.Replace('/', '\\');
+        if (string.IsNullOrWhiteSpace(input) || input != input.Trim() || !Path.IsPathFullyQualified(input) ||
             input.StartsWith(@"\\.\", StringComparison.Ordinal) || input.StartsWith(@"\\?\", StringComparison.Ordinal) ||
             input.Contains('"'))
             throw new ArgumentException($"{key} needs an absolute drive or UNC path.");
+        foreach (var part in input[Path.GetPathRoot(input)!.Length..].Split('\\', '/'))
+        {
+            if (part is "" or "." or "..") continue;
+            var stem = part.Split('.')[0].TrimEnd().ToUpperInvariant();
+            if (part.EndsWith(' ') || part.EndsWith('.') || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+                (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) ||
+                 stem.StartsWith("LPT", StringComparison.Ordinal)) && "0123456789¹²³".Contains(stem[3])))
+                throw new ArgumentException($"{key} contains an ambiguous or reserved Windows path component.");
+        }
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(input));
     }
 
@@ -57,6 +80,7 @@ internal sealed class CliCommand
             "delete" => ["--id", "--confirm", "--confirm-missing", "--dry-run"],
             "unregister" => ["--id", "--confirm"],
             "inspect" => ["--id"],
+            "batch" => ["--file", "--dry-run"],
             "group-create" => ["--name"],
             "stats" or "help" or "version" or "groups" or "skill" => [],
             _ => throw new ArgumentException("Unknown command. Use --help.")

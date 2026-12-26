@@ -9,7 +9,7 @@ using FileLinkManager.Domain.Storage;
 
 namespace FileLinkManager.Infrastructure.Storage;
 
-public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiagnostics
+public sealed partial class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiagnostics
 {
     private const string PrimaryFileName = "link-records.json";
     private const string BackupFileName = "link-records.json.bak";
@@ -22,6 +22,8 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
         IgnoreReadOnlyProperties = true,
         Converters = { new LinkRecordJsonConverter() }
     };
+
+    private static readonly JsonSerializerOptions Compact = new(SerializerOptions) { WriteIndented = false };
 
     private readonly string _dataRoot;
     private readonly string _lockKey;
@@ -47,6 +49,14 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
     public LinkRecordStoreLoadDiagnostics LastLoadDiagnostics { get; private set; } = LinkRecordStoreLoadDiagnostics.Clean;
 
     public async Task<LinkDatabase> LoadAsync(CancellationToken cancellationToken)
+    {
+        var db = await LoadCoreAsync(cancellationToken);
+        if (File.Exists(PendingPath) && !LastLoadDiagnostics.IsReadOnly)
+            SetReadOnly("A pending batch journal exists. Resume the batch before editing records.");
+        return db;
+    }
+
+    private async Task<LinkDatabase> LoadCoreAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var primaryPath = GetPrimaryPath();
@@ -87,7 +97,10 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
         }
     }
 
-    public async Task SaveAsync(LinkDatabase database, CancellationToken cancellationToken)
+    public Task SaveAsync(LinkDatabase database, CancellationToken cancellationToken) =>
+        SaveCoreAsync(database, cancellationToken, null);
+
+    private async Task SaveCoreAsync(LinkDatabase database, CancellationToken cancellationToken, string? baseline)
     {
         ArgumentNullException.ThrowIfNull(database);
         cancellationToken.ThrowIfCancellationRequested();
@@ -119,7 +132,7 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
                     try
                     {
                         mutexAcquired = WaitForMutex(crossProcessMutex, cancellationToken);
-                        SaveUnderLockAsync(database, primaryPath, cancellationToken).GetAwaiter().GetResult();
+                        SaveUnderLockAsync(database, primaryPath, cancellationToken, baseline).GetAwaiter().GetResult();
                     }
                     finally
                     {
@@ -155,11 +168,13 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
         }
     }
 
-    private async Task SaveUnderLockAsync(LinkDatabase database, string primaryPath, CancellationToken cancellationToken)
+    private async Task SaveUnderLockAsync(LinkDatabase database, string primaryPath, CancellationToken cancellationToken, string? baseline)
     {
         Directory.CreateDirectory(_dataRoot);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (baseline is null && File.Exists(PendingPath))
+            throw new IOException("Another batch is pending.");
         if (File.Exists(primaryPath))
         {
             LinkDatabase existingDatabase;
@@ -172,11 +187,17 @@ public sealed class JsonLinkRecordStore : ILinkRecordStore, ILinkRecordStoreDiag
                 SetReadOnly("The existing primary file is invalid and was left unchanged.");
                 throw new LinkRecordStoreException(primaryPath, LastLoadDiagnostics.Message!, exception);
             }
+            if (baseline is not null && Digest(existingDatabase) != baseline)
+                throw new IOException("The batch baseline changed.");
             if (existingDatabase.SchemaVersion > LinkDatabase.CurrentSchemaVersion)
             {
                 SetReadOnly($"The data uses schema version {existingDatabase.SchemaVersion}, which is newer than this application supports.");
                 throw new LinkRecordStoreException(primaryPath, LastLoadDiagnostics.Message!);
             }
+        }
+        else if (baseline is not null && Digest(LinkDatabase.Empty()) != baseline)
+        {
+            throw new IOException("The batch baseline was removed.");
         }
 
         string? primaryTemporaryPath = null;

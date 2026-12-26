@@ -66,8 +66,23 @@ $exe = (Resolve-Path '.\FileLinkManager.App.exe').Path
 - When starting through UAC, pass a fresh GUID of 32 hex digits with `--result-id`. After exit, read `%LOCALAPPDATA%\FileLinkManager\Results\<id>.json`, verify `requestId` and remove the file. Results can include sensitive paths.
 - Use `--help` to list arguments. Output is one UTF-8 JSON object by default. Exit codes are 0 for success, 2 for invalid arguments, 3 for rejection, 4 for busy, 5 for error and 6 for partial completion. Check the disk before retrying after a timeout or failure.
 - `list` and `stats` report saved state for this device. `inspect --id <GUID>` checks one current fingerprint without saving. Check `data.status`. Close the GUI before CLI writes. The writer mutex is local to one Windows session. Avoid concurrent use of the same database across sessions or machines.
-- Preview with `--dry-run`. Deletion requires a local managed record ID and `--confirm`, validates identity again, and requires additional `--confirm-missing` for missing entries.
+- For individual changes, preview with `--dry-run`. Deletion requires a local managed record ID and `--confirm`, validates identity again, and requires additional `--confirm-missing` for missing entries.
 - Use `register` to import an existing link. For hard links specify another source path with the same file identity. External records can only be forgotten with `unregister --id <GUID> --confirm`. Disk deletion is blocked. First import upgrades the store to schema 3, which older versions open read-only. Other databases keep schema 2.
+
+### Batch operations since 1.3.0
+
+Close the GUI. Save 1 to 512 independent items in a UTF-8 manifest up to 4 MiB. Use absolute paths with existing sources and link parents.
+
+```json
+{"items":[{"op":"create","type":"junction","source":"D:\\Projects\\文档 A","link":"C:\\Links\\Work\\入口 A"}]}
+```
+
+Use `Invoke-FileLinkManager @('batch','--file','D:\Tasks\links.json')` with the Skill function above. One launch performs full preflight, ordered execution, verification and JSON reporting with at most one UAC prompt. An elevated caller launches directly. Stop on cancellation. Add `--dry-run` only for a separate read-only preview.
+
+- `create` accepts all four types, an optional name and an existing group. Verified managed matches are skipped. Occupied paths, cycles and mismatched records block the batch. Items cannot depend on earlier changes.
+- `inspect` uses an `id`. Each deletion needs `{"op":"delete","id":"managed GUID","confirm":true}`. An absent entry also requires `confirmMissing`. Read-only junction removal uses the verified entry handle only. The source is never recursively removed.
+- Check `exitCode` and each item's `status`, `id`, `reason` and `verification` in `data.items`. An execution failure saves completed records and leaves later items as `not_run`. Verify the failure before resuming the same manifest with a fresh result ID. There is no batch rollback.
+- A normal batch commits the database once. Keep `data/link-records.batch.pending` after an interruption. The next write batch recovers complete records without replaying disk operations. Manually review entries created before a checkpoint. Preserve all files if recovery fails.
 
 ## Requirements and permissions
 
@@ -143,7 +158,7 @@ This project is licensed under the [MIT License](LICENSE).
 ## Known limitations
 
 - Windows only; Linux, macOS, and cross-device remote creation are not supported.
-- Directory hard links, batch creation, cloud synchronization, and automatic import of links created by other tools are not supported.
+- Directory hard links, cloud synchronization, and automatic import of links created by other tools are not supported.
 - Junctions do not support mapped network volumes; file hard links must remain on one volume.
 - Symbolic-link and other native filesystem behavior remains subject to Windows permissions, policy, volume type, and filesystem state.
 - Names and groups organize application records only. They do not rename files or create additional disk directories; groups are single-level and global within the portable database.

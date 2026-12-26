@@ -165,6 +165,25 @@ public sealed class WindowsPathService
         }
     }
 
+    // Resolve the existing source and link parent, following all intermediate reparse points.
+    public static string ResolveExisting(string path)
+    {
+        using var handle = NativeMethods.CreateFile(path, 0,
+            NativeConstants.FileShareRead | NativeConstants.FileShareWrite | NativeConstants.FileShareDelete,
+            0, NativeConstants.OpenExisting, NativeConstants.FileFlagBackupSemantics, 0);
+        if (handle.IsInvalid) throw WindowsFileIdentityReader.CreateWin32Exception("CreateFileW", path);
+        var buffer = new StringBuilder(512);
+        uint length = NativeMethods.GetFinalPathName(handle, buffer, (uint)buffer.Capacity, 0);
+        if (length >= buffer.Capacity)
+        {
+            buffer.EnsureCapacity(checked((int)length + 1));
+            length = NativeMethods.GetFinalPathName(handle, buffer, (uint)buffer.Capacity, 0);
+        }
+        if (length == 0 || length >= buffer.Capacity)
+            throw WindowsFileIdentityReader.CreateWin32Exception("GetFinalPathNameByHandleW", path);
+        return Path.TrimEndingDirectorySeparator(RemoveLongPathPrefix(buffer.ToString()));
+    }
+
     private static string RemoveLongPathPrefix(string path)
     {
         if (path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
